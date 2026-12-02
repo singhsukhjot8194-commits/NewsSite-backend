@@ -2,6 +2,8 @@ const DEFAULT_ALLOWED_ORIGINS = [
     "http://localhost:5000",
     "http://127.0.0.1:5500",
     "https://theafricadiplomat.vercel.app",
+    "https://theafricadiplomat.in",
+    "https://www.theafricadiplomat.in",
     "https://theafricadiplomat.com",
     "https://www.theafricadiplomat.com",
 ];

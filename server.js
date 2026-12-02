@@ -6,7 +6,10 @@ const path = require("path");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 require("dotenv").config();
-require("./utils/jwtSecret")();
+
+if (!process.env.JWT_SECRET_KEY || process.env.JWT_SECRET_KEY.length < 32) {
+    console.error("SECURITY WARNING: JWT_SECRET_KEY must be configured with at least 32 characters.");
+}
 
 const adminRoutes = require("./routes/adminRoutes");
 const newsRoutes = require("./routes/newsRoutes");
@@ -110,11 +113,14 @@ const authLimiter = rateLimit({
     message: { message: "Too many login attempts, please try again later." },
 });
 
-// Health check endpoints
+// Health check endpoints (always respond immediately even while MongoDB connects)
 app.get("/api/health", (req, res) => {
+    const dbStates = { 0: "disconnected", 1: "connected", 2: "connecting", 3: "disconnecting" };
     res.status(200).json({
         status: "ok",
-        database: mongoose.connection.readyState === 1 ? "connected" : "disconnected",
+        port: Number(process.env.PORT) || 5000,
+        database: dbStates[mongoose.connection.readyState] || "unknown",
+        jwtConfigured: Boolean(process.env.JWT_SECRET_KEY && process.env.JWT_SECRET_KEY.length >= 32),
         timestamp: new Date().toISOString(),
     });
 });
@@ -170,17 +176,34 @@ app.use((err, req, res, next) => {
     });
 });
 
-const PORT = process.env.PORT || 5000;
+const PORT = Number(process.env.PORT) || 5000;
+const HOST = "0.0.0.0";
 
-mongoose
-    .connect(process.env.MONGO_URI || "mongodb://localhost:27017/news-site")
-    .then(async () => {
+// Start HTTP server immediately so cloud platforms (GoDaddy Node.js, Render) pass port/health probes
+app.listen(PORT, HOST, () => {
+    console.log(`Server listening on http://${HOST}:${PORT}`);
+});
+
+const connectDatabase = async () => {
+    const mongoUri = process.env.MONGO_URI || "mongodb://localhost:27017/news-site";
+    if (!process.env.MONGO_URI) {
+        console.warn("WARNING: MONGO_URI is not set. Falling back to localhost (will fail in cloud hosting).");
+    }
+    try {
+        await mongoose.connect(mongoUri, {
+            serverSelectionTimeoutMS: 10000,
+        });
         console.log("MongoDB connected");
         try {
             await syncAdminFromEnv();
         } catch (err) {
             console.error("Admin sync warning:", err.message);
         }
-        app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
-    })
-    .catch((err) => console.log(err));
+    } catch (err) {
+        console.error("MongoDB connection error:", err.message);
+        // Retry connection after 15 seconds if DB is temporarily unreachable
+        setTimeout(connectDatabase, 15000);
+    }
+};
+
+connectDatabase();

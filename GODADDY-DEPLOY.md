@@ -1,6 +1,30 @@
 # Worldwide GoDaddy Hosting Deployment Guide — The African Diplomat (TAD)
 
-This repository is prepared for global deployment on GoDaddy using **either** GoDaddy Shared Web Hosting (cPanel / Apache `public_html`) **or** GoDaddy VPS / cPanel Node.js App.
+This repository is prepared for global deployment on GoDaddy (`theafricadiplomat.in`).
+
+---
+
+## Troubleshooting GoDaddy Managed Node.js Hosting (`host.godaddy.com/nodejs`): "Your site may be listening on the wrong port" / Build status: Unhealthy
+
+If your GoDaddy Node.js project shows **"Your site may be listening on the wrong port. Please ensure your app listens on the port specified by the PORT environment variable"**, check these 4 items:
+
+1. **Pull Latest `backend` Commits (`app.listen` immediate bind)**:
+   * `backend/server.js` now binds immediately to `0.0.0.0` on `Number(process.env.PORT) || 5000` before connecting to MongoDB, and `backend/package.json` uses `"main": "server.js"` and `"start": "node server.js"`.
+   * Push the latest `backend` commits to GitHub `main`, then click **Update Preview** in GoDaddy.
+2. **Add Required Environment Variables in GoDaddy (`Settings > Environment Variables`)**:
+   * `MONGO_URI`: Your MongoDB Atlas connection string (`mongodb+srv://...`)
+   * `JWT_SECRET_KEY`: Random secret string of **at least 32 characters**
+   * `FRONTEND_URL`: `https://theafricadiplomat.in`
+   * `CORS_ORIGINS`: `https://theafricadiplomat.in,https://www.theafricadiplomat.in,https://theafricadiplomat.vercel.app`
+   * `ADMIN_EMAIL`: `theafricandiplomattad@gmail.com`
+   * `ADMIN_PASSWORD`: Your admin password
+   * `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+   * `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`
+3. **Allow GoDaddy Cloud IPs in MongoDB Atlas**:
+   * In MongoDB Atlas **Network Access**, add `0.0.0.0/0` so GoDaddy's dynamic containers can connect to your database.
+4. **Verify Repository Connected**:
+   * GoDaddy Managed Node.js Hosting must be connected to **`NewsSite-backend`** (which has `package.json` and `server.js`), not `NewsSite-frontend` alone.
+   * After clicking **Update Preview**, test `/api/health` to verify `status: "ok"` and `database: "connected"`.
 
 ---
 
