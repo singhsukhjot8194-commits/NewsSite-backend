@@ -146,9 +146,13 @@ const frontendDir = path.join(__dirname, "../frontend");
 const adminDir = path.join(frontendDir, "admin");
 
 if (fs.existsSync(path.join(frontendDir, "index.html"))) {
-    // Admin panel
-    app.get(/^\/admin$/, (req, res) => res.redirect(308, "/admin/"));
-    app.use("/admin", express.static(adminDir, { index: "login.html" }));
+    // Admin panel (supports both flat admin-login.html and legacy admin/ subfolder)
+    if (fs.existsSync(path.join(frontendDir, "admin-login.html"))) {
+        app.get(/^\/admin\/?$/, (req, res) => res.redirect(302, "/admin-login.html"));
+    } else if (fs.existsSync(path.join(adminDir, "login.html"))) {
+        app.get(/^\/admin$/, (req, res) => res.redirect(308, "/admin/"));
+        app.use("/admin", express.static(adminDir, { index: "login.html" }));
+    }
 
     // Public frontend
     app.use(express.static(frontendDir, { extensions: ["html"] }));

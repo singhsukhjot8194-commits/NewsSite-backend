@@ -46,9 +46,10 @@ Standard GoDaddy Web Hosting accounts run Apache/PHP and host static files in `p
 ### Step 2: Upload Frontend to GoDaddy cPanel
 1. Log in to **GoDaddy > My Products > Web Hosting > Manage > cPanel Admin**.
 2. Open **File Manager** and navigate to **`public_html/`**.
-3. Upload **all contents inside `frontend/`** (including hidden files `.htaccess` and `admin/.htaccess`, `index.html`, `css/`, `js/`, `products/`, `admin/`, `robots.txt`, `sitemap.xml`, `404.html`).
+3. Every file inside `frontend/` is organized as an **individual flat file** (no subfolders required, zero filename collisions). Select all files inside `frontend/` (including `.htaccess`, `index.html`, `style.css`, `app.js`, `config.js`, `admin-login.html`, `admin.css`, `admin.js`, all product PNGs, `robots.txt`, `sitemap.xml`, `404.html`) and upload them directly into **`public_html/`**.
    - *Tip:* In cPanel File Manager > **Settings** (top-right), enable **"Show Hidden Files (dotfiles)"** so you can verify `.htaccess` is uploaded!
-   - Do **not** upload `backend/` or `.git/` into `public_html/`.
+   - Do **not** upload `backend/`, `.git/`, `vercel.json`, or `README.md` into `public_html/`.
+4. The homepage opens at `/` (`index.html`), and the admin panel opens at `/admin` or `/admin-login.html`.
 
 ### Step 3: Enable Free SSL (HTTPS)
 1. In GoDaddy cPanel, open **SSL/TLS Status** and run **AutoSSL** for both `yourdomain.com` and `www.yourdomain.com`.

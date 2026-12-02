@@ -6,6 +6,8 @@ const DEFAULT_ALLOWED_ORIGINS = [
     "https://www.theafricadiplomat.in",
     "https://theafricadiplomat.com",
     "https://www.theafricadiplomat.com",
+    "https://j37.d93.mytemp.website",
+    "http://j37.d93.mytemp.website",
 ];
 
 const normalizeOrigin = (value) => {
