@@ -16,6 +16,7 @@ const dashboardRoutes = require("./routes/dashboardRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const { handleStripeWebhook } = require("./controllers/paymentController");
 const { getAllowedOrigins, normalizeOrigin } = require("./utils/origins");
+const { syncAdminFromEnv } = require("./utils/syncAdmin");
 
 const app = express();
 
@@ -99,10 +100,11 @@ const apiLimiter = rateLimit({
 });
 app.use("/api", apiLimiter);
 
-// Strict auth rate limiter (applied inside route files too)
+// Strict auth rate limiter (backup outer limit; /login has stricter 5-attempt limiter)
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 10,
+    max: 20,
+    skipSuccessfulRequests: true,
     standardHeaders: true,
     legacyHeaders: false,
     message: { message: "Too many login attempts, please try again later." },
@@ -172,8 +174,13 @@ const PORT = process.env.PORT || 5000;
 
 mongoose
     .connect(process.env.MONGO_URI || "mongodb://localhost:27017/news-site")
-    .then(() => {
+    .then(async () => {
         console.log("MongoDB connected");
+        try {
+            await syncAdminFromEnv();
+        } catch (err) {
+            console.error("Admin sync warning:", err.message);
+        }
         app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
     })
     .catch((err) => console.log(err));

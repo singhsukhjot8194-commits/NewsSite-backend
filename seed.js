@@ -154,15 +154,21 @@ const seedDatabase = async () => {
     await News.deleteMany({});
     await Opportunity.deleteMany({});
 
+    const adminEmail = (process.env.ADMIN_EMAIL || 'theafricandiplomattad@gmail.com').trim().toLowerCase();
+    const adminPassword = process.env.ADMIN_PASSWORD || process.env.ADMIN_PANEL_PASS;
+    if (!adminPassword || adminPassword.length < 8) {
+      throw new Error('Set ADMIN_PASSWORD (min 8 chars) in .env before running seed.');
+    }
+
     await Admin.create({
-      email: 'admin@theafricadiplomat.local',
-      password: 'TAD@dm1n!2026Secure',
+      email: adminEmail,
+      password: adminPassword,
     });
 
     await seedNews();
     await seedOpportunities();
 
-    console.log('Admin seeded: admin@example.com / password123');
+    console.log(`Admin seeded for: ${adminEmail}`);
     console.log('Sample News seeded!');
     console.log('Sample Opportunities seeded!');
   } catch (error) {

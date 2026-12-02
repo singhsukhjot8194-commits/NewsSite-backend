@@ -12,6 +12,7 @@
   "scripts": {
     "start": "node server.js",
     "seed": "node seed.js",
+    "update-admin": "node scripts/updateAdmin.js",
     "init": "node seed.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
