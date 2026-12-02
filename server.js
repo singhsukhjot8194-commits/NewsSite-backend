@@ -114,7 +114,7 @@ const authLimiter = rateLimit({
 });
 
 // Health check endpoints (always respond immediately even while MongoDB connects)
-app.get("/api/health", (req, res) => {
+const healthHandler = (req, res) => {
     const dbStates = { 0: "disconnected", 1: "connected", 2: "connecting", 3: "disconnecting" };
     res.status(200).json({
         status: "ok",
@@ -123,7 +123,8 @@ app.get("/api/health", (req, res) => {
         jwtConfigured: Boolean(process.env.JWT_SECRET_KEY && process.env.JWT_SECRET_KEY.length >= 32),
         timestamp: new Date().toISOString(),
     });
-});
+};
+app.get(["/api/health", "/health", "/healthz"], healthHandler);
 
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
@@ -177,12 +178,18 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = Number(process.env.PORT) || 5000;
-const HOST = "0.0.0.0";
+const HOST = process.env.HOST;
 
-// Start HTTP server immediately so cloud platforms (GoDaddy Node.js, Render) pass port/health probes
-app.listen(PORT, HOST, () => {
-    console.log(`Server listening on http://${HOST}:${PORT}`);
-});
+// Start HTTP server immediately so cloud platforms (GoDaddy Node.js, Render) pass port/health probes.
+// Omitting HOST allows dual-stack binding (IPv4 + IPv6) so both 127.0.0.1 and ::1 reverse proxies succeed.
+const onListening = () => {
+    console.log(`Server listening on port ${PORT}`);
+};
+if (HOST) {
+    app.listen(PORT, HOST, onListening);
+} else {
+    app.listen(PORT, onListening);
+}
 
 const connectDatabase = async () => {
     const mongoUri = process.env.MONGO_URI || "mongodb://localhost:27017/news-site";
