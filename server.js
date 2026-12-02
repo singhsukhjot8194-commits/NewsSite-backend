@@ -1,4 +1,5 @@
 const express = require("express");
+const fs = require("fs");
 const mongoose = require("mongoose");
 const cors = require("cors");
 const path = require("path");
@@ -14,6 +15,7 @@ const registrationRoutes = require("./routes/registrationRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const { handleStripeWebhook } = require("./controllers/paymentController");
+const { getAllowedOrigins, normalizeOrigin } = require("./utils/origins");
 
 const app = express();
 
@@ -35,9 +37,11 @@ app.use(
             defaultSrc: ["'self'"],
             baseUri: ["'self'"],
             blockAllMixedContent: [],
+            connectSrc: ["'self'", "https:"],
             fontSrc: ["'self'", "https:", "data:"],
             frameAncestors: ["'self'"],
             imgSrc: ["'self'", "data:", "https:", "blob:"],
+            mediaSrc: ["'self'", "https:", "blob:"],
             objectSrc: ["'none'"],
             scriptSrc: [
                 "'self'",
@@ -45,7 +49,7 @@ app.use(
                 "https://kit.fontawesome.com",
                 "'unsafe-inline'",
             ],
-            scriptSrcAttr: ["'none'"],
+            scriptSrcAttr: ["'unsafe-inline'"],
             styleSrc: ["'self'", "https:", "'unsafe-inline'"],
             upgradeInsecureRequests: [],
         },
@@ -57,21 +61,24 @@ app.use((req, res, next) => {
     next();
 });
 
-// CORS restricted to known origins
-const allowedOrigins = (process.env.CORS_ORIGINS || "http://localhost:5000,http://127.0.0.1:5500,https://theafricadiplomat.vercel.app")
-    .split(",")
-    .map((o) => o.trim())
-    .filter(Boolean);
+// CORS restricted to known origins + same-host requests (for full-stack GoDaddy/VPS deployment)
 app.use(
-    cors({
-        origin: (origin, cb) => {
-            if (!origin) return cb(null, true);
-            if (allowedOrigins.includes(origin)) return cb(null, true);
-            return cb(new Error("Not allowed by CORS"), false);
-        },
-        credentials: true,
-        methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allowedHeaders: ["Content-Type", "Authorization"],
+    cors((req, cb) => {
+        const origin = normalizeOrigin(req.headers.origin || "");
+        if (!origin) return cb(null, { origin: true, credentials: true });
+
+        const allowedOrigins = getAllowedOrigins();
+        const sameServerOrigin = req.get("host") ? `${req.protocol}://${req.get("host")}` : "";
+
+        if (allowedOrigins.includes(origin) || (sameServerOrigin && origin === sameServerOrigin)) {
+            return cb(null, {
+                origin: true,
+                credentials: true,
+                methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+                allowedHeaders: ["Content-Type", "Authorization"],
+            });
+        }
+        return cb(new Error("Not allowed by CORS"));
     })
 );
 
@@ -101,9 +108,13 @@ const authLimiter = rateLimit({
     message: { message: "Too many login attempts, please try again later." },
 });
 
-// Health
-app.get("/", (req, res) => {
-    res.status(200).send("News Site API is running...");
+// Health check endpoints
+app.get("/api/health", (req, res) => {
+    res.status(200).json({
+        status: "ok",
+        database: mongoose.connection.readyState === 1 ? "connected" : "disconnected",
+        timestamp: new Date().toISOString(),
+    });
 });
 
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
@@ -116,17 +127,38 @@ app.use("/api/registrations", registrationRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/payments", paymentRoutes);
 
-// Admin panel
-app.get(/^\/admin$/, (req, res) => res.redirect(308, "/admin/"));
-app.use("/admin", express.static(path.join(__dirname, "../frontend/admin"), {
-    index: "login.html"
-}));
-
-// Static frontend
-app.use(express.static(path.join(__dirname, "../frontend"), { extensions: ["html"] }));
-app.get(/.*/, (req, res) => {
-    res.sendFile(path.join(__dirname, "../frontend/index.html"));
+// Return JSON 404 for unknown API paths
+app.use("/api", (req, res) => {
+    res.status(404).json({ message: "API endpoint not found." });
 });
+
+// Static frontend (enabled automatically when frontend directory is present alongside backend)
+const frontendDir = path.join(__dirname, "../frontend");
+const adminDir = path.join(frontendDir, "admin");
+
+if (fs.existsSync(path.join(frontendDir, "index.html"))) {
+    // Admin panel
+    app.get(/^\/admin$/, (req, res) => res.redirect(308, "/admin/"));
+    app.use("/admin", express.static(adminDir, { index: "login.html" }));
+
+    // Public frontend
+    app.use(express.static(frontendDir, { extensions: ["html"] }));
+    app.get(/.*/, (req, res) => {
+        const notFoundPage = path.join(frontendDir, "404.html");
+        if (fs.existsSync(notFoundPage)) {
+            return res.status(404).sendFile(notFoundPage);
+        }
+        return res.sendFile(path.join(frontendDir, "index.html"));
+    });
+} else {
+    // API-only hosting fallback (e.g. Render backend while GoDaddy hosts frontend)
+    app.get("/", (req, res) => {
+        res.status(200).send("The African Diplomat API is running...");
+    });
+    app.use((req, res) => {
+        res.status(404).json({ message: "Route not found." });
+    });
+}
 
 // Generic error handler (no internal leakage)
 app.use((err, req, res, next) => {

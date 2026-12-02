@@ -5,7 +5,10 @@
   "license": "ISC",
   "author": "Sukhjot singh",
   "type": "commonjs",
-  "main": "index.js",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
     "start": "node server.js",
     "seed": "node seed.js",

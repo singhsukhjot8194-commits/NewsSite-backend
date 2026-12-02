@@ -2,6 +2,7 @@ const Stripe = require("stripe");
 const mongoose = require("mongoose");
 const Opportunity = require("../models/Opportunity");
 const Registration = require("../models/Registration");
+const { getPrimaryFrontendUrl } = require("../utils/origins");
 
 const getStripeClient = () => {
     if (!process.env.STRIPE_SECRET_KEY) {
@@ -10,11 +11,6 @@ const getStripeClient = () => {
         throw error;
     }
     return new Stripe(process.env.STRIPE_SECRET_KEY);
-};
-
-const getFrontendUrl = () => {
-    let url = process.env.FRONTEND_URL || process.env.frontendUrl || "https://theafricadiplomat.vercel.app";
-    return url.replace(/(\/index\.html)?\/*$/, "");
 };
 
 const markSessionPaid = async (session) => {
@@ -100,7 +96,7 @@ const createCheckoutSession = async (req, res) => {
             paymentMethod: "card"
         });
 
-        const frontendUrl = getFrontendUrl();
+        const frontendUrl = getPrimaryFrontendUrl(req);
         const isSubscription = pricingType === "subscription";
 
         const session = await stripe.checkout.sessions.create({
