@@ -112,6 +112,7 @@ const seedOpportunities = async () => {
     },
     {
       title: 'Donation',
+      slug: 'support-our-journalism',
       shortDesc: 'Make a contribution to support independent journalism in Africa.',
       fullDetails: 'Your contribution helps us keep our reporting independent and accessible to everyone.',
       type: 'Donation',
@@ -140,7 +141,7 @@ const seedOpportunities = async () => {
 
   return Promise.all(
     opportunities.map((opportunity) => {
-      const item = { ...opportunity, slug: slugify(opportunity.title) };
+      const item = { ...opportunity, slug: opportunity.slug || slugify(opportunity.title) };
       return Opportunity.create(item);
     })
   );
