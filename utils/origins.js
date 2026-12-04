@@ -1,13 +1,12 @@
 const DEFAULT_ALLOWED_ORIGINS = [
-    "http://localhost:5000",
-    "http://127.0.0.1:5500",
-    "https://theafricadiplomat.vercel.app",
     "https://theafricadiplomat.in",
     "https://www.theafricadiplomat.in",
     "https://theafricadiplomat.com",
     "https://www.theafricadiplomat.com",
+    "https://theafricadiplomat.vercel.app",
     "https://j37.d93.mytemp.website",
-    "http://j37.d93.mytemp.website",
+    "http://localhost:5000",
+    "http://127.0.0.1:5500",
 ];
 
 const normalizeOrigin = (value) => {
@@ -68,7 +67,7 @@ const getPrimaryFrontendUrl = (req) => {
         }
     }
 
-    const configured = process.env.FRONTEND_URL || process.env.frontendUrl || "https://theafricadiplomat.vercel.app";
+    const configured = process.env.FRONTEND_URL || process.env.frontendUrl || "https://theafricadiplomat.in";
     return configured.trim().replace(/(\/index\.html)?\/*$/, "");
 };
 
